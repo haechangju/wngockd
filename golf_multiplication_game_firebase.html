@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>골프 곱셈 챔피언십 (Firebase 연동)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --fairway-dark:#123524;
+    --fairway:#1B4D3E;
+    --fairway-light:#2E6E56;
+    --cream:#F7F3E8;
+    --cream-dim:#EDE6D3;
+    --gold:#D4AF37;
+    --gold-dark:#A6841F;
+    --bogey-red:#C24A3E;
+    --sky:#DCE9E4;
+    --ink:#12291F;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:'Nunito',sans-serif;
+    color:var(--ink);
+    background:
+      repeating-linear-gradient(
+        180deg,
+        var(--fairway) 0px, var(--fairway) 40px,
+        var(--fairway-light) 40px, var(--fairway-light) 80px
+      );
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px 12px;
+  }
+  .app{
+    width:100%;
+    max-width:520px;
+  }
+  .card{
+    background:var(--cream);
+    border-radius:22px;
+    padding:28px 24px 24px;
+    box-shadow:0 20px 45px rgba(0,0,0,0.35), 0 0 0 6px var(--fairway-dark) inset;
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute;
+    top:0;left:0;right:0;height:10px;
+    background:repeating-linear-gradient(90deg, var(--gold) 0 18px, var(--gold-dark) 18px 20px);
+  }
+  h1{
+    font-family:'Baloo 2',sans-serif;
+    font-weight:800;
+    font-size:26px;
+    margin:6px 0 2px;
+    color:var(--fairway-dark);
+    text-align:center;
+  }
+  .subtitle{
+    text-align:center;
+    color:#5A6B62;
+    font-weight:600;
+    font-size:13.5px;
+    margin-bottom:18px;
+  }
+  .conn-status{
+    text-align:center; font-size:11.5px; font-weight:700; margin-bottom:14px;
+    color:#7A8A80;
+  }
+  .conn-status.ok{color:#2E8B57;}
+  .conn-status.err{color:var(--bogey-red);}
+  .hidden{display:none !important;}
+
+  .name-row{
+    display:flex; flex-direction:column; gap:6px; margin-bottom:16px;
+  }
+  label{font-weight:700; font-size:13px; color:var(--fairway-dark);}
+  input[type=text]{
+    padding:12px 14px;
+    border-radius:12px;
+    border:2px solid var(--cream-dim);
+    background:#fff;
+    font-family:'Nunito',sans-serif;
+    font-size:15px;
+    font-weight:700;
+    outline:none;
+  }
+  input[type=text]:focus{border-color:var(--gold);}
+  .btn{
+    font-family:'Baloo 2',sans-serif;
+    font-weight:700;
+    font-size:16px;
+    padding:14px 18px;
+    border-radius:14px;
+    border:none;
+    cursor:pointer;
+    width:100%;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn[disabled]{opacity:0.55; cursor:not-allowed;}
+  .btn-primary{
+    background:var(--fairway-dark);
+    color:var(--cream);
+    box-shadow:0 6px 0 #0A2318;
+  }
+  .btn-primary:active{box-shadow:0 2px 0 #0A2318;}
+  .btn-gold{
+    background:var(--gold);
+    color:var(--fairway-dark);
+    box-shadow:0 6px 0 var(--gold-dark);
+  }
+  .btn-gold:active{box-shadow:0 2px 0 var(--gold-dark);}
+  .btn-outline{
+    background:transparent;
+    color:var(--fairway-dark);
+    border:2px solid var(--fairway-dark);
+  }
+
+  .leaderboard-preview{margin-top:18px;}
+  .lb-title{
+    font-family:'Baloo 2',sans-serif;
+    font-weight:700;
+    font-size:15px;
+    color:var(--fairway-dark);
+    margin-bottom:8px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .lb-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
+  .lb-row{
+    display:flex; align-items:center; justify-content:space-between;
+    background:#fff; border-radius:10px; padding:8px 12px;
+    font-weight:700; font-size:13.5px;
+  }
+  .lb-rank{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px;height:22px;border-radius:50%;
+    background:var(--fairway-dark); color:var(--cream);
+    font-size:11px; margin-right:8px;
+  }
+  .lb-row.me{ outline:2px solid var(--gold); background:#FFF7E0; }
+  .lb-score{color:var(--fairway-dark);}
+  .lb-empty{font-size:13px; color:#7A8A80; font-weight:600;}
+
+  .status-bar{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:16px; gap:8px;
+  }
+  .status-pill{
+    background:var(--fairway-dark); color:var(--cream);
+    border-radius:999px; padding:6px 12px;
+    font-size:12.5px; font-weight:700;
+    display:flex; align-items:center; gap:5px;
+    white-space:nowrap;
+  }
+  .fairway-track{
+    position:relative;
+    height:26px;
+    background:linear-gradient(180deg,#3E8368,#2E6E56);
+    border-radius:14px;
+    margin-bottom:18px;
+    overflow:hidden;
+    border:2px solid var(--fairway-dark);
+  }
+  .fairway-track::after{
+    content:"";
+    position:absolute; inset:0;
+    background-image:repeating-linear-gradient(90deg, rgba(255,255,255,0.25) 0 3px, transparent 3px 26px);
+  }
+  .flag{
+    position:absolute; right:6px; top:50%; transform:translateY(-50%);
+    font-size:16px;
+  }
+  .ball{
+    position:absolute; top:50%; left:6px;
+    width:16px; height:16px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff, #d8d8d8 60%, #bbb);
+    transform:translateY(-50%);
+    transition:left .5s cubic-bezier(.4,0,.2,1);
+    box-shadow:0 2px 3px rgba(0,0,0,0.3);
+  }
+
+  .streak-msg{
+    text-align:center; font-weight:800; color:var(--gold-dark);
+    font-size:13px; min-height:18px; margin-bottom:6px;
+  }
+
+  .question-box{
+    background:var(--fairway-dark);
+    color:var(--cream);
+    border-radius:16px;
+    padding:26px 16px;
+    text-align:center;
+    margin-bottom:18px;
+  }
+  .q-label{font-size:12px; letter-spacing:1px; opacity:0.75; font-weight:700; margin-bottom:8px;}
+  .q-expr{
+    font-family:'Baloo 2',sans-serif;
+    font-size:34px;
+    font-weight:800;
+  }
+
+  .choices{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:14px;
+  }
+  .choice-btn{
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    font-size:19px;
+    padding:18px 8px;
+    border-radius:14px;
+    border:2px solid var(--fairway-dark);
+    background:#fff;
+    color:var(--fairway-dark);
+    cursor:pointer;
+    transition:transform .1s ease, background .15s ease;
+  }
+  .choice-btn:hover{background:var(--sky);}
+  .choice-btn:active{transform:scale(0.96);}
+  .choice-btn.correct{background:#2E8B57; color:#fff; border-color:#1F6B41;}
+  .choice-btn.wrong{background:var(--bogey-red); color:#fff; border-color:#8f342b;}
+  .choice-btn[disabled]{cursor:default;}
+
+  .end-actions{display:flex; flex-direction:column; gap:10px; margin-top:6px;}
+
+  .score-summary{
+    text-align:center;
+    background:var(--fairway-dark);
+    color:var(--cream);
+    border-radius:16px;
+    padding:20px 16px;
+    margin-bottom:16px;
+  }
+  .score-summary .big{
+    font-family:'Baloo 2',sans-serif;
+    font-size:32px;
+    font-weight:800;
+    color:var(--gold);
+  }
+  .score-summary .sub{font-size:13px; opacity:0.85; margin-top:4px; font-weight:600;}
+  .stat-row{
+    display:flex; justify-content:space-around; margin-top:14px;
+  }
+  .stat{text-align:center;}
+  .stat .num{font-family:'Baloo 2',sans-serif; font-size:20px; font-weight:700;}
+  .stat .lbl{font-size:11px; opacity:0.8; font-weight:600;}
+
+  .analysis-title{
+    font-family:'Baloo 2',sans-serif;
+    font-weight:700; font-size:15px; color:var(--fairway-dark);
+    margin:18px 0 8px;
+  }
+  .type-row{
+    display:flex; justify-content:space-between; align-items:center;
+    background:#fff; border-radius:10px; padding:9px 12px; margin-bottom:6px;
+    font-size:13.5px; font-weight:700;
+  }
+  .type-bar-bg{
+    flex:1; height:8px; background:var(--cream-dim); border-radius:4px; margin:0 10px; overflow:hidden;
+  }
+  .type-bar-fill{height:100%; background:var(--bogey-red); border-radius:4px;}
+  .wrong-list{
+    max-height:180px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:14px;
+  }
+  .wrong-item{
+    background:#fff; border-radius:10px; padding:8px 12px; font-size:13px;
+  }
+  .wrong-item .wtype{color:#7A8A80; font-weight:700; font-size:11px;}
+  .wrong-item .weq{font-weight:800; margin:2px 0;}
+  .wrong-item .wans{color:var(--fairway-dark); font-weight:700;}
+  .wrong-item .wans span{color:var(--bogey-red);}
+  .no-wrong{
+    text-align:center; font-weight:700; color:#2E8B57; padding:10px; font-size:14px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card">
+    <h1>⛳ 골프 곱셈 챔피언십</h1>
+    <div class="subtitle">정답은 파(Par), 오답은 보기(Bogey)! 최고의 스코어에 도전해보세요</div>
+    <div class="conn-status" id="conn-status">Firebase에 연결하는 중...</div>
+
+    <div id="start-screen">
+      <div class="name-row">
+        <label for="player-name">이름(닉네임)을 입력하세요</label>
+        <input type="text" id="player-name" placeholder="예: 해창쌤" maxlength="12">
+      </div>
+      <button class="btn btn-primary" id="start-btn" style="margin-bottom:10px;">라운드 시작하기 🏌️</button>
+
+      <div class="leaderboard-preview">
+        <div class="lb-title">🏆 명예의 전당 (전체 랭킹)</div>
+        <ul class="lb-list" id="lb-list-preview"></ul>
+      </div>
+    </div>
+
+    <div id="game-screen" class="hidden">
+      <div class="status-bar">
+        <div class="status-pill">🎯 <span id="q-count">1</span>번째 홀</div>
+        <div class="status-pill">✅ <span id="correct-count">0</span></div>
+        <div class="status-pill">❌ <span id="wrong-count">0</span></div>
+      </div>
+
+      <div class="fairway-track">
+        <div class="ball" id="ball" style="left:6px;"></div>
+        <div class="flag">🚩</div>
+      </div>
+
+      <div class="streak-msg" id="streak-msg"></div>
+
+      <div class="question-box">
+        <div class="q-label">이 계산의 정답은?</div>
+        <div class="q-expr" id="q-expr">-</div>
+      </div>
+
+      <div class="choices" id="choices"></div>
+
+      <button class="btn btn-outline" id="end-btn">라운드 종료하고 결과보기 🏁</button>
+    </div>
+
+    <div id="end-screen" class="hidden">
+      <div class="score-summary">
+        <div class="big" id="final-score">-</div>
+        <div class="sub" id="final-score-sub">-</div>
+        <div class="stat-row">
+          <div class="stat"><div class="num" id="stat-total">0</div><div class="lbl">총 문제</div></div>
+          <div class="stat"><div class="num" id="stat-correct">0</div><div class="lbl">정답(파)</div></div>
+          <div class="stat"><div class="num" id="stat-wrong">0</div><div class="lbl">오답(보기)</div></div>
+          <div class="stat"><div class="num" id="stat-acc">0%</div><div class="lbl">정답률</div></div>
+        </div>
+      </div>
+
+      <div class="analysis-title">📊 유형별 분석</div>
+      <div id="type-analysis"></div>
+
+      <div class="analysis-title">🔍 틀린 문제 다시보기</div>
+      <div class="wrong-list" id="wrong-list"></div>
+
+      <div class="analysis-title">🏆 전체 랭킹</div>
+      <ul class="lb-list" id="lb-list-final"></ul>
+
+      <div class="end-actions">
+        <button class="btn btn-gold" id="save-score-btn">점수 저장하고 랭킹 등록하기</button>
+        <button class="btn btn-primary" id="retry-btn">다시 도전하기 🔄</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, getDocs, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAMMYwC7C4c8W1FjelWvoLb3OI7Ro5OTCw",
+    authDomain: "wngockd.firebaseapp.com",
+    projectId: "wngockd",
+    storageBucket: "wngockd.firebasestorage.app",
+    messagingSenderId: "92432588979",
+    appId: "1:92432588979:web:c691f537ef3ec5bf2950c6",
+    measurementId: "G-EQPFSY9EJ1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const LB_COLLECTION = "golf_multiplication_leaderboard";
+
+  const connStatusEl = document.getElementById('conn-status');
+
+  const el = (id)=>document.getElementById(id);
+  const startScreen = el('start-screen');
+  const gameScreen = el('game-screen');
+  const endScreen = el('end-screen');
+
+  let state = null;
+
+  const TYPE_LABELS = {
+    twoByOne: '두 자리 × 한 자리',
+    threeByOne: '세 자리 × 한 자리',
+    tensMultiple: '몇십 × 몇십',
+    twoByTwo: '두 자리 × 두 자리',
+    teenSquare: '십몇 × 십몇'
+  };
+
+  function randInt(min, max){
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function pickType(){
+    const table = [
+      ['twoByOne', 3],
+      ['threeByOne', 2],
+      ['tensMultiple', 2],
+      ['twoByTwo', 2],
+      ['teenSquare', 1]
+    ];
+    const total = table.reduce((s,t)=>s+t[1],0);
+    let r = Math.random() * total;
+    for(const [type, w] of table){
+      if(r < w) return type;
+      r -= w;
+    }
+    return table[0][0];
+  }
+
+  function generateProblem(){
+    const type = pickType();
+    let a, b;
+    switch(type){
+      case 'twoByOne':
+        a = randInt(11, 99); b = randInt(2, 9); break;
+      case 'threeByOne':
+        a = randInt(100, 999); b = randInt(2, 9); break;
+      case 'tensMultiple':
+        a = randInt(2,9)*10; b = randInt(2,9)*10; break;
+      case 'twoByTwo':
+        a = randInt(11, 99); b = randInt(11, 99); break;
+      case 'teenSquare':
+        a = randInt(11, 19); b = randInt(11, 19); break;
+    }
+    const correct = a * b;
+    const choices = genChoices(a, b, correct);
+    return {
+      type,
+      typeLabel: TYPE_LABELS[type],
+      a, b,
+      text: `${a} × ${b}`,
+      correct,
+      choices
+    };
+  }
+
+  function digitSwap(n){
+    const s = String(n);
+    if(s.length < 2) return n + 11;
+    const arr = s.split('');
+    const i = arr.length - 1, j = arr.length - 2;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    const swapped = parseInt(arr.join(''), 10);
+    return swapped === n ? n + 9 : swapped;
+  }
+
+  function genChoices(a, b, correct){
+    const candidates = new Set();
+    const maybeAdd = (v)=>{
+      if(v > 0 && v !== correct) candidates.add(v);
+    };
+    maybeAdd(a * (b + 1));
+    maybeAdd(a * (b - 1));
+    maybeAdd((a + 1) * b);
+    maybeAdd((a - 1) * b);
+    maybeAdd(digitSwap(correct));
+    maybeAdd(correct + 10);
+    maybeAdd(correct - 10);
+    maybeAdd(correct + 100);
+    maybeAdd(correct - 100);
+    maybeAdd(a + b * 10);
+
+    let pool = Array.from(candidates);
+    for(let i = pool.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i+1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const picked = [];
+    for(const v of pool){
+      if(picked.length >= 3) break;
+      if(!picked.includes(v)) picked.push(v);
+    }
+    let guard = 0;
+    while(picked.length < 3 && guard < 50){
+      guard++;
+      const offset = randInt(2, 30) * (Math.random() < 0.5 ? -1 : 1);
+      const v = correct + offset;
+      if(v > 0 && v !== correct && !picked.includes(v)) picked.push(v);
+    }
+    const all = [...picked, correct];
+    for(let i = all.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i+1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all;
+  }
+
+  function newState(name){
+    return {
+      name,
+      qIndex: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      streak: 0,
+      wrongDetails: [],
+      typeStats: {},
+      current: null,
+      answered: false,
+      startedAt: Date.now()
+    };
+  }
+
+  function ensureTypeStat(type){
+    if(!state.typeStats[type]) state.typeStats[type] = {correct:0, wrong:0};
+    return state.typeStats[type];
+  }
+
+  function renderQuestion(){
+    state.current = generateProblem();
+    state.answered = false;
+    el('q-count').textContent = state.qIndex + 1;
+    el('correct-count').textContent = state.correctCount;
+    el('wrong-count').textContent = state.wrongCount;
+    el('q-expr').textContent = state.current.text + ' = ?';
+    el('ball').style.left = '6px';
+
+    const choicesEl = el('choices');
+    choicesEl.innerHTML = '';
+    state.current.choices.forEach((val)=>{
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = val;
+      btn.addEventListener('click', ()=>handleAnswer(val, btn));
+      choicesEl.appendChild(btn);
+    });
+  }
+
+  function handleAnswer(selected, btnEl){
+    if(state.answered) return;
+    state.answered = true;
+    const cur = state.current;
+    const isCorrect = selected === cur.correct;
+    const stat = ensureTypeStat(cur.type);
+
+    const allBtns = el('choices').querySelectorAll('.choice-btn');
+    allBtns.forEach(b=>{
+      b.disabled = true;
+      if(parseInt(b.textContent,10) === cur.correct){
+        b.classList.add('correct');
+      }
+    });
+
+    if(isCorrect){
+      state.correctCount++;
+      state.streak++;
+      stat.correct++;
+      el('ball').style.left = 'calc(100% - 24px)';
+      showStreakMsg();
+    } else {
+      state.wrongCount++;
+      state.streak = 0;
+      stat.wrong++;
+      btnEl.classList.add('wrong');
+      state.wrongDetails.push({
+        type: cur.type,
+        typeLabel: cur.typeLabel,
+        text: cur.text,
+        correct: cur.correct,
+        chosen: selected
+      });
+      el('streak-msg').textContent = '';
+    }
+
+    el('correct-count').textContent = state.correctCount;
+    el('wrong-count').textContent = state.wrongCount;
+
+    setTimeout(()=>{
+      state.qIndex++;
+      renderQuestion();
+    }, 700);
+  }
+
+  function showStreakMsg(){
+    const msgEl = el('streak-msg');
+    if(state.streak > 0 && state.streak % 3 === 0){
+      msgEl.textContent = `🔥 ${state.streak}연속 정답! 최고의 흐름이에요!`;
+    } else {
+      msgEl.textContent = '';
+    }
+  }
+
+  function startGame(){
+    const nameInput = el('player-name').value.trim();
+    const name = nameInput || '이름없는골퍼';
+    state = newState(name);
+    startScreen.classList.add('hidden');
+    endScreen.classList.add('hidden');
+    gameScreen.classList.remove('hidden');
+    renderQuestion();
+  }
+
+  function endGame(){
+    gameScreen.classList.add('hidden');
+    endScreen.classList.remove('hidden');
+    renderEndScreen();
+  }
+
+  function renderEndScreen(){
+    const total = state.correctCount + state.wrongCount;
+    const relative = state.wrongCount;
+    const scoreText = relative === 0 ? 'E (이븐파)' : `+${relative}`;
+    el('final-score').textContent = total === 0 ? '기록 없음' : scoreText;
+    el('final-score-sub').textContent = total === 0
+      ? '한 문제도 풀지 않고 라운드를 종료했어요.'
+      : `${state.name}님의 최종 스코어 (파 ${state.correctCount} · 보기 ${state.wrongCount})`;
+
+    el('stat-total').textContent = total;
+    el('stat-correct').textContent = state.correctCount;
+    el('stat-wrong').textContent = state.wrongCount;
+    el('stat-acc').textContent = total === 0 ? '0%' : Math.round((state.correctCount/total)*100) + '%';
+
+    const typeEl = el('type-analysis');
+    typeEl.innerHTML = '';
+    const typeKeys = Object.keys(state.typeStats);
+    if(typeKeys.length === 0){
+      typeEl.innerHTML = '<div class="lb-empty">아직 데이터가 없습니다.</div>';
+    } else {
+      typeKeys.forEach(type=>{
+        const s = state.typeStats[type];
+        const t = s.correct + s.wrong;
+        const wrongPct = t === 0 ? 0 : Math.round((s.wrong/t)*100);
+        const row = document.createElement('div');
+        row.className = 'type-row';
+        row.innerHTML = `
+          <span>${TYPE_LABELS[type]}</span>
+          <div class="type-bar-bg"><div class="type-bar-fill" style="width:${wrongPct}%"></div></div>
+          <span>${s.correct}/${t}</span>
+        `;
+        typeEl.appendChild(row);
+      });
+    }
+
+    const wrongListEl = el('wrong-list');
+    wrongListEl.innerHTML = '';
+    if(state.wrongDetails.length === 0){
+      wrongListEl.innerHTML = '<div class="no-wrong">🎉 오답 없이 완벽한 라운드였어요!</div>';
+    } else {
+      state.wrongDetails.forEach(w=>{
+        const item = document.createElement('div');
+        item.className = 'wrong-item';
+        item.innerHTML = `
+          <div class="wtype">${w.typeLabel}</div>
+          <div class="weq">${w.text} = ${w.correct}</div>
+          <div class="wans">내가 선택한 답: <span>${w.chosen}</span></div>
+        `;
+        wrongListEl.appendChild(item);
+      });
+    }
+
+    loadLeaderboard().then(list=>renderLeaderboard(list, 'lb-list-final', null));
+  }
+
+  async function loadLeaderboard(){
+    try{
+      const snap = await getDocs(collection(db, LB_COLLECTION));
+      const list = [];
+      snap.forEach(doc=>{
+        const d = doc.data();
+        list.push({
+          name: d.name,
+          correct: d.correct,
+          wrong: d.wrong,
+          total: d.total,
+          relative: d.relative,
+          timestamp: d.timestampMs || 0,
+          id: doc.id
+        });
+      });
+      connStatusEl.textContent = '🟢 Firebase 연결됨 (실시간 랭킹 사용 중)';
+      connStatusEl.className = 'conn-status ok';
+      return list;
+    } catch(e){
+      console.error('리더보드 불러오기 실패', e);
+      connStatusEl.textContent = '⚠️ Firebase 연결 실패 - Firestore 설정 및 보안 규칙을 확인해주세요';
+      connStatusEl.className = 'conn-status err';
+      return [];
+    }
+  }
+
+  async function saveScoreToFirestore(entry){
+    await addDoc(collection(db, LB_COLLECTION), {
+      name: entry.name,
+      correct: entry.correct,
+      wrong: entry.wrong,
+      total: entry.total,
+      relative: entry.relative,
+      timestampMs: entry.timestamp,
+      createdAt: serverTimestamp()
+    });
+  }
+
+  function sortLeaderboard(list){
+    return list.slice().sort((a,b)=>{
+      if(a.relative !== b.relative) return a.relative - b.relative;
+      if(a.total !== b.total) return b.total - a.total;
+      return a.timestamp - b.timestamp;
+    });
+  }
+
+  function renderLeaderboard(list, targetId, highlightTimestamp){
+    const sorted = sortLeaderboard(list).slice(0, 10);
+    const container = el(targetId);
+    container.innerHTML = '';
+    if(sorted.length === 0){
+      container.innerHTML = '<li class="lb-empty">아직 등록된 기록이 없습니다. 첫 기록의 주인공이 되어보세요!</li>';
+      return;
+    }
+    sorted.forEach((entry, idx)=>{
+      const li = document.createElement('li');
+      li.className = 'lb-row' + (entry.timestamp === highlightTimestamp ? ' me' : '');
+      const scoreLabel = entry.relative === 0 ? 'E' : `+${entry.relative}`;
+      li.innerHTML = `
+        <span><span class="lb-rank">${idx+1}</span>${entry.name}</span>
+        <span class="lb-score">${scoreLabel} (${entry.correct}/${entry.total})</span>
+      `;
+      container.appendChild(li);
+    });
+  }
+
+  async function saveScore(){
+    const total = state.correctCount + state.wrongCount;
+    if(total === 0){
+      alert('저장할 기록이 없습니다. 문제를 풀고 다시 시도해주세요.');
+      return;
+    }
+    const entry = {
+      name: state.name,
+      correct: state.correctCount,
+      wrong: state.wrongCount,
+      total,
+      relative: state.wrongCount,
+      timestamp: Date.now()
+    };
+    const saveBtn = el('save-score-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = '저장 중...';
+    try{
+      await saveScoreToFirestore(entry);
+      const list = await loadLeaderboard();
+      renderLeaderboard(list, 'lb-list-final', entry.timestamp);
+      saveBtn.textContent = '✅ 랭킹에 등록되었습니다';
+    } catch(e){
+      console.error('점수 저장 실패', e);
+      saveBtn.textContent = '⚠️ 저장 실패 - 다시 시도';
+      saveBtn.disabled = false;
+    }
+  }
+
+  el('start-btn').addEventListener('click', startGame);
+  el('end-btn').addEventListener('click', endGame);
+  el('save-score-btn').addEventListener('click', saveScore);
+  el('retry-btn').addEventListener('click', ()=>{
+    el('save-score-btn').disabled = false;
+    el('save-score-btn').textContent = '점수 저장하고 랭킹 등록하기';
+    endScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    loadLeaderboard().then(list=>renderLeaderboard(list, 'lb-list-preview', null));
+  });
+  el('player-name').addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') startGame();
+  });
+
+  loadLeaderboard().then(list=>renderLeaderboard(list, 'lb-list-preview', null));
+</script>
+</body>
+</html>
